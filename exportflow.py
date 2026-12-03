@@ -119,7 +119,7 @@ parser.add_argument(
 parser.add_argument(
     "--solvent_chain_name", "--solvent-chain-name",
     type=str,
-    default="",
+    default=None,
     help="Name of the ensemble model solvent chain"
 )
 
