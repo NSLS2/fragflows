@@ -136,8 +136,22 @@ def make_changed_state_cif(
     after the atomic model. These definitions are included in the final cif document.
     """
     diffrn_id = xtal_id
-
     print(xtal_id)
+
+    # information from template cif
+    template_block = gemmi.cif.read_file(template_path).sole_block()
+    template_block.set_pair("_exptl_crystal.id", str(xtal_id))
+
+    # number of polymer entities is pre-defined in template CIF
+    n_polymer_entities = len(template_block.find_loop("_entity.id"))
+
+    if n_polymer_entities > 1:
+        one_polymer = False
+    elif n_polymer_entities == 0:
+        raise ValueError("No polymer entities found in the template CIF")
+    else:
+        one_polymer = True
+
     row = table1.loc[table1[xtal_id_key] == xtal_id].iloc[0]
     structure_cif = row["refined_structure_file"]
     ensemble_structure = gemmi.read_structure(structure_cif)
@@ -146,7 +160,7 @@ def make_changed_state_cif(
 
     delta_n_atoms = apply_structure_edits(ensemble_structure, "modify.edits")
     tweak_occupancy(ensemble_structure)
-    resolve_entities(ensemble_structure)
+    resolve_entities(ensemble_structure, template_block)
     ensemble_structure.clear_sequences()
 
     if len([a for m in ensemble_structure for c in m for r in c for a in r]) != n_atoms + delta_n_atoms:
@@ -187,10 +201,6 @@ def make_changed_state_cif(
                                 ("_refine.pdbx_ls_cross_valid_method", "THROUGHOUT"),
                                 ("_refine.pdbx_method_to_determine_struct", "\"MOLECULAR REPLACEMENT\""),
                             )
-
-    # information from template cif
-    template_block = gemmi.cif.read_file(template_path).sole_block()
-    template_block.set_pair("_exptl_crystal.id", str(xtal_id))
 
     # update .crystal_id pairs from template block
     crystal_id = row.get(xtal_id_key, None)

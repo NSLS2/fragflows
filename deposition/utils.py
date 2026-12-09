@@ -4,6 +4,7 @@ import pytz
 import yaml
 from pathlib import Path
 import os
+import gemmi
 
 def letter_generator():
     def get_letter(num):
@@ -94,3 +95,26 @@ class PathResolver:
             df[column] = df[column].apply(self.resolve)
         else:
             return df.copy().assign(**{column: df[column].apply(self.resolve)})
+
+def cif_loop_to_dict_list(b: gemmi.cif.Block, loop_name: str) -> list:
+    """
+    Convert a CIF loop to a list of dictionaries.
+
+    Args:
+        b: gemmi.cif.Block object containing the loop
+        loop_name: Name of the loop to convert
+
+    Returns:
+        List of dictionaries, each representing a row in the loop
+    """
+    loop = b.find_loop(loop_name).get_loop()
+    if loop is None:
+        raise ValueError(f"Loop '{loop_name}' not found in CIF block")
+
+    dict_list = []
+    for i in range(0, len(loop.values), len(loop.tags)):
+        row = loop.values[i:i + len(loop.tags)]
+        dict_list.append({k: gemmi.cif.as_string(v) for k, v in zip(loop.tags, row)})
+
+    return dict_list
+

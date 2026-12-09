@@ -1,5 +1,7 @@
+import re
+
 import gemmi
-from .utils import letter_generator
+from .utils import letter_generator, cif_loop_to_dict_list
 from collections import defaultdict
 import yaml
 
@@ -14,12 +16,36 @@ RESNAME_TO_DESCRIPTION = {
         'GOL': {'src_method': 'syn', 'pdbx_description': "GLYCEROL"},
         'PO4': {'src_method': 'syn', 'pdbx_description': "\"PHOSPHATE ION\""},
         'NCA': {'src_method': 'nat', 'pdbx_description': "NICOTINAMIDE"},
-        'ZN': {'src_method': 'syn', 'pdbx_description': "\"ZINC ION\""},
+        'ZN': {'src_method': 'nat', 'pdbx_description': "\"ZINC ION\""},
+        'HIS': {'src_method': 'nat', 'pdbx_description': "HISTIDINE"}
     }
 
 RESNAME_TO_DESCRIPTION.update(
     {str(k).zfill(2): {'src_method': 'syn', 'pdbx_description': "LIGAND"} for k in range(100)}
     )
+
+AA_STRING_TO_LIST = {
+    'A': 'ALA',
+    'C': 'CYS',
+    'D': 'ASP',
+    'E': 'GLU',
+    'F': 'PHE',
+    'G': 'GLY',
+    'H': 'HIS',
+    'I': 'ILE',
+    'K': 'LYS',
+    'L': 'LEU',
+    'M': 'MET',
+    'N': 'ASN',
+    'P': 'PRO',
+    'Q': 'GLN',
+    'R': 'ARG',
+    'S': 'SER',
+    'T': 'THR',
+    'V': 'VAL',
+    'W': 'TRP',
+    'Y': 'TYR'
+}
 
 def fix_formal_charges(func):
     """
@@ -358,7 +384,7 @@ def tweak_occupancy(
                         )
                    
 
-def resolve_entities(st: gemmi.Structure, one_polymer=True):
+def resolve_entities(st: gemmi.Structure, template_block: gemmi.cif.Block):
     """Normalize entity assignment and IDs for a Gemmi structure.
 
     This allows Gemmi deduplication to merge split polymer entities (for example,
@@ -379,6 +405,60 @@ def resolve_entities(st: gemmi.Structure, one_polymer=True):
     Raises:
         NotImplementedError: If one_polymer is False.
     """
+
+    entity_list = cif_loop_to_dict_list(template_block, '_entity_poly.entity_id')
+
+    # create map of auth_asym_label (chain name) to entity id defined in the template block
+    chain_to_entity_id = {}
+    for e in entity_list:
+        for c in e['_entity_poly.pdbx_strand_id'].split(','):
+            if chain_to_entity_id.get(c) is not None:
+                raise ValueError(f"Chain {c} is already mapped to an entity ID")
+            else:
+                chain_to_entity_id[c] = {}
+                chain_to_entity_id[c]['_entity_poly.entity_id'] = e['_entity_poly.entity_id']
+                chain_to_entity_id[c]['_entity_poly.pdbx_seq_one_letter_code'] = e['_entity_poly.pdbx_seq_one_letter_code']
+
+    # build subchain_id to one letter sequence for checking against manually input template
+    subchain_to_sequence = {sc.subchain_id(): sc.make_one_letter_sequence().split('-') for m in st for c in m for sc in c.subchains() if sc.check_polymer_type() == gemmi.PolymerType.PeptideL}
+
+    non_poly_start_idx = max([int(e['_entity_poly.entity_id']) for e in entity_list]) + 1
+    for e in st.entities:
+        if e.entity_type == gemmi.EntityType.Polymer:
+            subchains = []
+            for sc in e.subchains:
+                match = re.fullmatch(r"([A-Za-z])[0-9]+", sc)
+                if not match:
+                    raise ValueError(f"Subchain {sc} does not match expected format")
+                chain_name = match.group(1)
+                if chain_name not in chain_to_entity_id:
+                    raise ValueError(f"Chain {chain_name} not found in template block mapping")
+                subchains.append(chain_name)
+                template_sequence = chain_to_entity_id[chain_name]['_entity_poly.pdbx_seq_one_letter_code']
+                if not all(sub_seq in template_sequence for sub_seq in subchain_to_sequence[sc]):
+                    raise ValueError(f"Subchain sequence {subchain_to_sequence[sc.subchain_id]} not found in template sequence {template_sequence}")
+            if len(set([chain_to_entity_id[c]['_entity_poly.entity_id'] for c in subchains])) > 1:
+                raise ValueError(f"Subchains {subchains} map to multiple entity IDs")
+            one_letter_sequence = chain_to_entity_id[subchains[0]]['_entity_poly.pdbx_seq_one_letter_code']
+            e.full_sequence = [AA_STRING_TO_LIST[res] for res in one_letter_sequence]
+
+    # deduplicate and re-assign entity IDs
+    st.setup_entities()
+    for e in st.entities:
+        if e.entity_type == gemmi.EntityType.Polymer:
+            match = re.fullmatch(r"([A-Za-z])[0-9]+", e.subchains[0])
+            chain_name = match.group(1)
+            e.name = chain_to_entity_id[chain_name]['_entity_poly.entity_id']
+        else:
+            e.name = str(non_poly_start_idx)
+            non_poly_start_idx += 1
+
+    st.add_entity_ids(overwrite=True)
+    empty_entity_idx = [idx for idx, e in enumerate(st.entities) if len(e.subchains) == 0]
+    for i in reversed(empty_entity_idx):
+        del st.entities[i]
+                
+    '''
     if one_polymer:
         reference_sequence = max([entity.full_sequence for entity in st.entities], key=len)
         for entity in st.entities:
@@ -394,6 +474,7 @@ def resolve_entities(st: gemmi.Structure, one_polymer=True):
             del st.entities[i]
     else:
         raise NotImplementedError("Multiple polymer entities not yet supported")
+    '''
     
 def remap_entity_ids(block: gemmi.cif.Block):
     POLYMER_RESIDUES = {"ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE", "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL"}
