@@ -145,12 +145,8 @@ def make_changed_state_cif(
     # number of polymer entities is pre-defined in template CIF
     n_polymer_entities = len(template_block.find_loop("_entity.id"))
 
-    if n_polymer_entities > 1:
-        one_polymer = False
-    elif n_polymer_entities == 0:
+    if n_polymer_entities == 0:
         raise ValueError("No polymer entities found in the template CIF")
-    else:
-        one_polymer = True
 
     row = table1.loc[table1[xtal_id_key] == xtal_id].iloc[0]
     structure_cif = row["refined_structure_file"]
@@ -162,6 +158,21 @@ def make_changed_state_cif(
     tweak_occupancy(ensemble_structure)
     resolve_entities(ensemble_structure, template_block)
     ensemble_structure.clear_sequences()
+
+    # update ligand of interest pdbx feature
+    instance_feature_loop = template_block.find_loop("_pdbx_entity_instance_feature")
+    template_block.init_mmcif_loop("_pdbx_entity_instance_feature",
+                                   ["ordinal",
+                                    "auth_comp_id",
+                                    "comp_id",
+                                    "feature_type"])
+    
+    feature_loop = template_block.find_loop("_pdbx_entity_instance_feature.ordinal").get_loop()
+
+    ligand_of_interest_names = set(['UNL'] + [str(k).zfill(2) for k in range(100)])
+    ligands_of_interest = set([r.name for m in ensemble_structure for c in m for r in c if r.name in ligand_of_interest_names])
+    for i, ligand_name in enumerate(sorted(ligands_of_interest), start=1):
+        feature_loop.add_row([str(i), str(ligand_name), str(ligand_name), '"SUBJECT OF INVESTIGATION"'])
 
     if len([a for m in ensemble_structure for c in m for r in c for a in r]) != n_atoms + delta_n_atoms:
         raise ValueError("number of atoms changed, something went wrong")
