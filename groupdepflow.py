@@ -6,6 +6,7 @@ import pandas as pd
 import yaml
 from deposition.make_cifs import assemble_group_changed_state_cifs
 from deposition.cif_blocks import dimple_mtz_to_cif_block
+from deposition.tables import generate_refinement_table, generate_event_table, generate_refinement_validation_table
 from validation.cif_checks import (
     diffrn_ids_disjoint_check,
     ground_mtz_to_cif_check,
@@ -46,6 +47,9 @@ LIGAND_CSV = cfg["ligand_csv"]
 PANDDA_INPUT_DIR = cfg["pandda_input_dir"]
 PANDDA_ALL_DATASETS_CSV = cfg["pandda_all_datasets_csv"]
 GROUP_DEP_CSV = cfg["groupdep_csv"]
+EXPORT_DATA_DIRECTORY = cfg["export_data_directory"]
+FILTERED_XRAY_CSV = cfg["filtered_xray_csv"]
+PANDDA_ANALYSE_EVENT_CSV = cfg["pandda_analyse_event_csv"]
 TARGET_NAME = cfg["target_name"] #fancy target name for the CIF metadata, e.g. "Cyclophilin D"
 GROUP_DEP_SPACEGROUP = cfg["spacegroup"] #spacegroup for the group deposition CIFs, e.g. "P65"
 CHUNK_SIZE = 5
@@ -186,6 +190,36 @@ def create_group_dep_index(group_dep_dir: str):
             i.writelines(f"label: {k}\nmodel: {v['model']}\nsf: {v['sf']}\n")
 
 
+def run_prechecks():
+    """Generate refinement, event, and refinement validation table CSVs from pandda export."""
+    from datetime import datetime
+    
+    # Generate filenames with format: targetname.YYYYMMDD.stepname.csv
+    target_name_lower = TARGET_NAME.lower().replace(" ", "_") # remove spaces
+    date_str = datetime.now().strftime("%Y%m%d")
+    
+    refinement_csv_path = f"{target_name_lower}.{date_str}.refinement.csv"
+    event_csv_path = f"{target_name_lower}.{date_str}.event.csv"
+    validation_csv_path = f"{target_name_lower}.{date_str}.refinement_validation.csv"
+    
+    print("Generating refinement table from pandda export...")
+    df_refinement = generate_refinement_table(EXPORT_DATA_DIRECTORY, FILTERED_XRAY_CSV, LIGAND_CSV)
+    df_refinement.to_csv(refinement_csv_path, index=False)
+    print(f"Refinement table saved to {refinement_csv_path}")
+
+    print("Generating event table...")
+    df_event = generate_event_table(EXPORT_DATA_DIRECTORY, PANDDA_ANALYSE_EVENT_CSV, refinement_csv_path)
+    df_event.to_csv(event_csv_path, index=False)
+    print(f"Event table saved to {event_csv_path}")
+
+    print("Generating refinement validation table...")
+    df_validation = generate_refinement_validation_table(refinement_csv_path, event_csv_path, basename='XXXX')
+    df_validation.to_csv(validation_csv_path, index=False)
+    print(f"Refinement validation table saved to {validation_csv_path}")
+
+    print("Pre-checks completed successfully!")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -205,7 +239,16 @@ if __name__ == "__main__":
         help="only generate the ground state",
     )
 
+    parser.add_argument(
+        "--precheck",
+        action="store_true",
+        help="Run pre-checks, and generate refinement, event, and refinement validation table CSVs before preparing groupdep files.",
+    )
     args = parser.parse_args()
+
+    if args.precheck:
+        run_prechecks()  # Assuming there is a function to handle pre-checks
+        sys.exit(0)
 
     if args.ground:
         create_ground_state_cifs()
