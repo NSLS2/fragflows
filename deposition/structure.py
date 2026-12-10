@@ -17,7 +17,8 @@ RESNAME_TO_DESCRIPTION = {
         'PO4': {'src_method': 'syn', 'pdbx_description': "\"PHOSPHATE ION\""},
         'NCA': {'src_method': 'nat', 'pdbx_description': "NICOTINAMIDE"},
         'ZN': {'src_method': 'nat', 'pdbx_description': "\"ZINC ION\""},
-        'HIS': {'src_method': 'nat', 'pdbx_description': "HISTIDINE"}
+        'HIS': {'src_method': 'nat', 'pdbx_description': "HISTIDINE"},
+        'SO4': {'src_method': 'syn', 'pdbx_description': "\"SULFATE ION\""}
     }
 
 RESNAME_TO_DESCRIPTION.update(
