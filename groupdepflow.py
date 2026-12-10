@@ -56,9 +56,16 @@ CHUNK_SIZE = 5
 LIGAND_NAMES = {"UNL"}|{str(k).zfill(2) for k in range(100)}
 
 # load dataframes
-refinement_df = pd.read_csv(REFINEMENT_CSV)
+refinement_df = None
+event_df = None
+try:
+    refinement_df = pd.read_csv(REFINEMENT_CSV)
+    event_df = pd.read_csv(EVENT_CSV)
+except FileNotFoundError as e:
+    print(f"Warning: Could not load CSV files: {e}")
+    print("Note: refinement_df and event_df will be None. Use --precheck to generate them first.")
+
 group_dep_df = pd.read_csv(GROUP_DEP_CSV)
-event_df = pd.read_csv(EVENT_CSV)
 ligand_df = pd.read_csv(LIGAND_CSV)
 group_dep_dir = GROUP_DEP_DIR
 all_data_combined_df = pd.read_csv(
@@ -68,6 +75,13 @@ if 'rejection_reason' in all_data_combined_df.columns:
     all_data_combined_df = all_data_combined_df[all_data_combined_df['rejection_reason'].isna()]
 
 def run_assemble_group_changed_state_cifs(only_validate: bool = False, dataset_list=None):
+
+    if refinement_df is None or event_df is None:
+        raise RuntimeError(
+            "refinement_df or event_df not loaded. "
+            "Run with --precheck first to generate these CSV files, or ensure "
+            f"{REFINEMENT_CSV} and {EVENT_CSV} exist."
+        )
 
     if not only_validate:
         assemble_group_changed_state_cifs(
