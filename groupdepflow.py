@@ -65,7 +65,13 @@ except FileNotFoundError as e:
     print(f"Warning: Could not load CSV files: {e}")
     print("Note: refinement_df and event_df will be None. Use --precheck to generate them first.")
 
-group_dep_df = pd.read_csv(GROUP_DEP_CSV)
+group_dep_df = None
+try:
+    group_dep_df = pd.read_csv(GROUP_DEP_CSV)
+except FileNotFoundError as e:
+    print(f"Warning: Could not load GROUP_DEP_CSV: {e}")
+    print("Note: group_dep_df will be None. Use --precheck to generate it first.")
+
 ligand_df = pd.read_csv(LIGAND_CSV)
 group_dep_dir = GROUP_DEP_DIR
 all_data_combined_df = pd.read_csv(
@@ -76,11 +82,11 @@ if 'rejection_reason' in all_data_combined_df.columns:
 
 def run_assemble_group_changed_state_cifs(only_validate: bool = False, dataset_list=None):
 
-    if refinement_df is None or event_df is None:
+    if refinement_df is None or event_df is None or group_dep_df is None:
         raise RuntimeError(
-            "refinement_df or event_df not loaded. "
+            "refinement_df, event_df, or group_dep_df not loaded. "
             "Run with --precheck first to generate these CSV files, or ensure "
-            f"{REFINEMENT_CSV} and {EVENT_CSV} exist."
+            f"{REFINEMENT_CSV}, {EVENT_CSV}, and {GROUP_DEP_CSV} exist."
         )
 
     if not only_validate:
@@ -113,6 +119,13 @@ def run_assemble_group_changed_state_cifs(only_validate: bool = False, dataset_l
 
 
 def create_ground_state_cifs():
+    if group_dep_df is None:
+        raise RuntimeError(
+            "group_dep_df not loaded. "
+            "Run with --precheck first to generate GROUP_DEP_CSV, or ensure "
+            f"{GROUP_DEP_CSV} exists."
+        )
+    
     group_dep_set = [
     k[:-4]
     for k in os.listdir(
