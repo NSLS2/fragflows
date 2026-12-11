@@ -32,6 +32,16 @@ from deposition.cif_blocks import (
 
 _path_resolver = PathResolver()
 
+
+def _name_col(df: pd.DataFrame) -> str:
+    """Column holding the crystal name (e.g. 'crpaA-781') in a group deposition dataframe.
+
+    Newer CSVs use an integer database id in 'xtal_id' and keep the name in
+    'xtal_name'; older CSVs store the name directly in 'xtal_id'.
+    """
+    return "xtal_name" if "xtal_name" in df.columns else "xtal_id"
+
+
 def merge_dfs_for_group_dep(
     df1: pd.DataFrame, 
     df2: pd.DataFrame, 
@@ -94,7 +104,7 @@ def build_ground_structure_cif_metadata_loops(
     reflection statistics for all crystals in the group deposition.
     
     Args:
-        group_dep_df: DataFrame with columns: xtal_id, wavelength, data_collection_date, 
+        group_dep_df: DataFrame with columns: xtal_name (or xtal_id for older CSVs), wavelength, data_collection_date, 
                       det_serial_no, xml_path
         unmodelled_xtal_ids: List of crystal IDs to include
         block_name: Name for output CIF block
@@ -110,12 +120,13 @@ def build_ground_structure_cif_metadata_loops(
     """
     
     # Validation
-    if len(group_dep_df['xtal_id'].unique()) < len(group_dep_df):
-        raise ValueError("Duplicate xtal_id values found in input dataframe.")
+    name_col = _name_col(group_dep_df)
+    if len(group_dep_df[name_col].unique()) < len(group_dep_df):
+        raise ValueError(f"Duplicate {name_col} values found in input dataframe.")
     
     for xtal_id in unmodelled_xtal_ids:
-        if xtal_id not in group_dep_df['xtal_id'].values:
-            raise ValueError(f"xtal_id {xtal_id} not found in input dataframe.")
+        if xtal_id not in group_dep_df[name_col].values:
+            raise ValueError(f"xtal name {xtal_id} not found in input dataframe.")
 
     # Initialize block and loops
     new_block = gemmi.cif.Block(block_name)
@@ -144,7 +155,7 @@ def build_ground_structure_cif_metadata_loops(
     # Populate loops for each crystal
     pdbx_ordinal = 1
     for i, xtal_id in enumerate(unmodelled_xtal_ids):
-        row = group_dep_df[group_dep_df["xtal_id"] == xtal_id].iloc[0]
+        row = group_dep_df[group_dep_df[name_col] == xtal_id].iloc[0]
         df_wavelength = row["wavelength"]
         df_collection_date = row["data_collection_date"]
         serial_no = row["det_serial_no"]
@@ -311,7 +322,7 @@ def _collect_dimple_metadata(
                 # Verify xtal_id matches
                 expected_xtal_id = group_dep_df[
                     group_dep_df["mtz_checksum"] == dimple_log_mtz_checksum
-                ]["xtal_id"].values[0]
+                ][_name_col(group_dep_df)].values[0]
                 if expected_xtal_id != xtal_id:
                     raise ValueError(
                         f"MTZ checksum mismatch: expected {expected_xtal_id}, got {xtal_id}"
@@ -359,7 +370,7 @@ def build_ground_structure_factor_cif(
     Links crystal metadata from ligand_df.
     
     Args:
-        group_dep_df: DataFrame with xtal_id, xml_path, and checksums
+        group_dep_df: DataFrame with xtal_name (or xtal_id for older CSVs), xml_path, and checksums
         ligand_df: DataFrame with xtal_id, catalog_id, smiles, and crystal treatment info
         models_dir: Root directory containing dimple model folders
         unmodelled_xtal_ids: List of crystal IDs to include
@@ -436,7 +447,7 @@ def build_ground_structure_factor_cif(
 
         if idx > 0:
             block.init_mmcif_loop("_software", ["pdbx_ordinal", "classification", "name", "version", "date", "location", "contact_author", "contact_author_email"])
-            pipeline_programs = xml_path_to_pipeline_programs(group_dep_df.loc[group_dep_df["xtal_id"] == xtal_id]["xml_path"].iloc[0], default=False)
+            pipeline_programs = xml_path_to_pipeline_programs(group_dep_df.loc[group_dep_df[_name_col(group_dep_df)] == xtal_id]["xml_path"].iloc[0], default=False)
             software_loop = block.find_loop_item("_software.pdbx_ordinal").loop
             pdbx_ordinal = 1
             for program in pipeline_programs:
@@ -601,7 +612,8 @@ def build_ground_structure_cif(
 
     # load processing stats from ispyb xml
 
-    rstats_xml = [group_dep_df.loc[group_dep_df["xtal_id"] == xid, "xml_path"].values[0] for xid in unmodelled_xtal_ids]
+    name_col = _name_col(group_dep_df)
+    rstats_xml = [group_dep_df.loc[group_dep_df[name_col] == xid, "xml_path"].values[0] for xid in unmodelled_xtal_ids]
 
     for xid, xml_path in zip(unmodelled_xtal_ids, rstats_xml):
         if not Path(xml_path).exists():
