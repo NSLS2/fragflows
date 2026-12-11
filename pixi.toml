@@ -77,7 +77,9 @@ pillow = "*"
 
 [feature.analysis.tasks]
 gather-xray-data = "python gather_xray_data.py"
-groupdepflow = "python groupdepflow.py"
+# deposition/legacy.py converts PDB -> mmCIF with the CLI named by FRAGFLOWS_GEMMI;
+# it expects the CCP4-9 build's output (see build_ground_structure_cif).
+groupdepflow = { cmd = "python groupdepflow.py", env = { FRAGFLOWS_GEMMI = "/nsls2/software/mx/ccp4-9/bin/gemmi" } }
 table-one = "python table_one.py"
 
 [environments]

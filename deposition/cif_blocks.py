@@ -76,7 +76,7 @@ def insert_pair_into_cif_block(block: gemmi.cif.Block, pair_key: str, *args)->ge
     }
     incoming_keys = {arg[0] for arg in args}
     if incoming_keys & existing_tags:
-        raise ValueError("Attempting to overwrite existing key-value pair.")
+        raise ValueError(f"Attempting to overwrite existing key-value pair: incoming keys {incoming_keys}, existing tags {existing_tags}")
     if pair_key not in [s.split(".")[0] for s in list(existing_tags)]:
         raise ValueError("Attempting to insert after non-existent key")
 
