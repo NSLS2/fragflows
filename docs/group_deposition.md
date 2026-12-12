@@ -22,7 +22,7 @@ Some general points:
 - Cif item and values must have paired texts, empty values are indicated with "?" char
 - Cif values that are strings cannot have spaces and must be bracketed with "", e.g. "SUBJECT OF INVESTIGATION"
 - Cif loops (tables) needed to have the keys immediatelly following `loop_` followed by the values
-- See [https://mmcif.wwpdb.org/] for further information, allowed ranges of keys can be found at this link listed by category. If you are unsure about any value, please check the dictionary definitions first.
+- See https://mmcif.wwpdb.org/ for further information, allowed ranges of keys can be found at this link listed by category. If you are unsure about any value, please check the dictionary definitions first.
 - There are 22 sections of the template file that will need editing or inspection.
 - Reach out to NSLS-II XCFS staff for support of deposition of fragflows-generated files, we are here to help.
 
@@ -108,7 +108,7 @@ _pdbx_contact_author.identifier_ORCID
 #_pdbx_deposit_group category below records Group information only for GroupDep deposition
 ```
 
-The `_pdbx_deposit_group` is a unique key reserved for RCSB PDB group depositions, this key will be assigned to each individual entry within the group deposition and to our knowledge is currently the only available method for automatically associating related structures (as of 20261210). You may also include a description of these data highlighting the use of "evidence" or "event" maps for determining ligand placement. Many consumers of PDB data are unfamiliar with the nature of these large datasets, and the description field is one of the few opportunities we have to explain ourselves. In the future we predict that the majority of PDB data consumers will be AI agents, so we aim to be as explicit as possible. At a minimum we recommend including the library names (if public/commercial) and the location or format of any unique soaking metadata.
+The `_pdbx_deposit_group` is a unique key reserved for RCSB PDB group depositions, this key will be assigned to each individual entry within the group deposition, and to our knowledge is currently the only available method for automatically associating related structures (as of 20261210). You may also include a description of these data highlighting the use of "evidence" or "event" maps for determining ligand placement. Many consumers of PDB data are unfamiliar with the nature of these large datasets, and the description field is one of the few opportunities we have to explain ourselves. In the future we predict that the majority of PDB data consumers will be AI agents, so we aim to be as explicit as possible. At a minimum we recommend including the library names (if public/commercial) and the location or format of any unique soaking metadata.
 ```yaml
 #
 _pdbx_deposit_group.group_id            ToBeAssigned
@@ -147,7 +147,7 @@ primary "Kreitler, D.F."
 primary "Lazo, E.O."    
 ```
 
-`_struct` is your opportunity to format the title of your individual entries. For example in the `groupdepflow` block in `config.yaml` you can set `target_name`, e.g. thermolysin. Leave the XXXX keyword in place, this will be found and replaced with each hit structure's `catalog_id`, e.g. Z123456.
+The `_struct` field is our opportunity to format the title of your individual entries. For example in the `groupdepflow` block in `config.yaml` you can set `target_name`, e.g. thermolysin. Leave the XXXX keyword in place, this will be found and replaced with each hit structure's `catalog_id`, e.g. Z123456.
 ```yaml
 ###### struct_group #####     
 #
@@ -310,7 +310,7 @@ _diffrn_radiation_wavelength.wavelength   1.54180
 #
 ```
 
-The mmcif standard allows for the entity concept, a unique chemical descriptor that can be instantiated multiple times. For example, if your target has three identical chains in the asymmetric unit, there will be three instances of one entity. Similarly if there is another unique chain or peptide fragment that will be a separate, distinct entity. The entity descriptor covers all chemical entities, polymer and non-polymer alike. For our pipeline, entire only the **polymer** entities in `_entity`. We will automatically update the non-polymer entities separately. Also use serial integers for the `_entity.id`, e.g. 1, 2, etc.
+The mmcif standard allows for the entity concept, a unique chemical descriptor that can be instantiated multiple times. For example, if your target has three identical chains in the asymmetric unit, there will be three instances of one entity. Similarly if there is another unique chain or peptide fragment that will be a separate, distinct entity. The entity descriptor covers all chemical entities, polymer and non-polymer alike. For our pipeline, entire only the **polymer** entities in `_entity`. We will automatically update the non-polymer entities separately. Also use serial integers for the `_entity.id`, e.g. 1, 2, etc. Most targets will haev `_entity.src_method` of `man`. The thermolysin example here is a more complicated case in which thermolysin is isolated from the source organism. Edit this section carefully, it will dictate how you fill in the following two sections. Read and internalize the comment text.
 ```yaml
 ###### entity_group #####
 #
@@ -401,3 +401,46 @@ _pdbx_initial_refinement_model.details          "initial MR model"
 ```
 
 Questions, comments, or issues? Please reach out to NSLS-II XCFS staff.
+
+
+### Step 2-7. Edit fragflows `config.yaml` groupdepflow block
+
+Currently groupdepflow is designed to be run in two passes, first edit the groupdepflow block of `config.yaml` leaving the `refinement_csv` and `event.csv` sections blank. Run:
+```bash
+pixi run -e analysis groupdepflow --precheck
+```
+This will create three files: `mytarget.YYYYMMDD.refinement, mytarget.YYYYMMDD.event.csv, mytarget.YYYYMMDD.refinement_validation.csv`. Manually inspect the refinement validation table for ligands that were displaced during refinement. Careful attention should be given to outliers in which ligands move ~1 Angstrom or more during refinement.
+
+Once you are satisified with the refinement validation table, edit the `config.yaml` groupdepflow blocks `refinement_csv` and `event_csv` to look at the newly created files during precheck.
+```bash
+pixi run -e analysis groupdepflow
+```
+
+| Parameter | Example Value | Description |
+|---|---|---|
+| `groupdep_directory` | `"../fragflows_groupdep_target_YYYYMMDD"` | the output directory for structure and sf cif files|
+| `filtered_xray_csv` | `"mytarget.YYYYMMDD.filtered.csv"` | diffraction data csv file, requires xray collection metadata columns|
+| `export_data_directory` | `"../fragflows_exportflow_YYYYMMDD"` | the directory which contains all merged, auto-refined ensemble models and event maps|
+| `refinement_csv` | `"mytarget.YYYYMMDD.refinement.csv"` | an automatically generated csv containing paths to the hit structure ensemble refinements, can be blank during pre-check|
+| `pandda_analyse_event_csv` | `""` | pandda inspect will update a csv called pandda_inspect_events.csv which contains position and other info about flagged events|
+| `event_csv` | `""` | an automatically generated csv containing the mapping of xray dataset to unique events, can be blank during precheck|
+| `template_cif` | `"data_template_Xray_GroupDep.YYYYMMDD.cif"` | edit the template file file (see instructions above)|
+| `ligand_csv` | `"mytarget.YYYYMMDD.ligands.csv"` | The mxplate generated mapping of fragment/ligand IDs to xray dataset sample names|
+| `pandda_input_dir` | `"../models_YYYYMMDD-X"` | The dimpleflow output which is pandda.analyse input for the final pandda.analyse run, mined for unmodeled ligand structures|
+| `pandda_all_datasets_csv` | `"../pandda_analyse_XXXX_YYYYMMDD-Y/analyses/all_datasets_info_combined.csv"` | the final sample name list used for pandda.analyse is contained here|
+| `groupdep_csv` | `"mytarget.YYYYMMDD.filtered.csv"` | diffraction data csv file output by latest version of the gather-xray-data flow, contains collection metadata keys, older projects may need this file created manually|
+| `target_name` | `"FtsZ"` | the name that will go in the struct title of each entry|
+| `spacegroup` | `"P65"` | the expected space group|
+| `poly_entities[].id` | `1` | entity id defined in template file|
+| `poly_entities[].num_chains` | `2` | number of instances of the entity id in each structure|
+
+
+### 8. Compress your groupdepflow directory for upload
+If groupdepflow completed successfully, you are ready to prepare your files for PDB upload. There should be `.cif` and `*-sf.cif` files for each hit structures. Structures that were used in pandda analysis, but for which it was determined there was no identifiable ligand, are included in the `*ground*` structure and structure factor cif files. For 1500+ campaigns, depending on the size of the unit cell and the resolution, these files may be too large for the RCSB PDB groupdep server and will need to be split up.
+
+```bash
+tar -czvf fragflows_groupdep_mytarget_YYYYMMDD.tar.gz fragflows_groupdep_target_YYYYMMDD
+```
+Keep a record of this file, the PDB will process these entries.
+
+Please get in touch with NSLS-II XCFS staff via Slack or email if you run into any issues, we're here to help.
