@@ -117,6 +117,18 @@ parser.add_argument(
 )
 
 parser.add_argument(
+    "--skip_chain_mismatch_check","--skip-chain-mismatch-check",
+    action="store_true",
+    help="Skip the donor/acceptor chain name mismatch check during validation"
+)
+
+parser.add_argument(
+    "--skip_validation","--skip-validation",
+    action="store_true",
+    help="Skip all validation checks (chain mismatch, clash, solvent clash, B-factor) and treat every dataset as validated"
+)
+
+parser.add_argument(
     "--solvent_chain_name", "--solvent-chain-name",
     type=str,
     default=None,
@@ -167,6 +179,7 @@ dir_dict = {
         "restraints": Path(EXPORT_DATA_DIRECTORY)
         / Path(f"{sample}/{sample}-{ENSEMBLE_BASENAME}.ff-refmac.params"),
         "skip_clash_check": args.skip_clash_check,
+        "skip_chain_mismatch_check": args.skip_chain_mismatch_check,
     }
     for sample in export_list
 }
@@ -231,6 +244,16 @@ def record_message(
 def validate(dir_dict: dict):
     logger = get_run_logger()
 
+    if args.skip_validation:
+        record_message(
+            dir_dict,
+            stage=get_run_context().task_run.name,
+            level='info',
+            message='validation skipped via --skip_validation'
+        )
+        dir_dict['validate_ok'] = True
+        return dir_dict
+
     lig_labels: set=set(['UNL'] + [str(k).zfill(2) for k in range(100)])
     try:
 
@@ -239,11 +262,12 @@ def validate(dir_dict: dict):
         changed = gemmi.read_structure(str(dir_dict["changed_state"][0]))
 
         # chain mismatch check, allow mismatch for pure solvent chains
-        ground_chains = {c.name for m in ground for c in m for r in c if r.name != 'HOH'}
-        changed_chains = {c.name for m in changed for c in m for r in c if r.name != 'HOH'}
+        if dir_dict.get('skip_chain_mismatch_check', False) == False:
+            ground_chains = {c.name for m in ground for c in m for r in c if r.name != 'HOH'}
+            changed_chains = {c.name for m in changed for c in m for r in c if r.name != 'HOH'}
 
-        if ground_chains != changed_chains:
-            raise Exception(f"Mismatching chain names between donor/acceptor states for {dir_dict}")
+            if ground_chains != changed_chains:
+                raise Exception(f"Mismatching chain names between donor/acceptor states for {dir_dict}")
 
         # check for clash with placed fragments/ligands
         if dir_dict.get('skip_clash_check', False) == False:
@@ -396,7 +420,7 @@ def copy_files(dir_dict: dict):
             except PermissionError:
                 shutil.copyfile(f, dst, follow_symlinks=True)
 
-        return dir_dict
+    return dir_dict
 
 @task(name="event_ccp4_to_mtz", tags=["event_ccp4_to_mtz"])
 def event_ccp4_to_mtz(dir_dict: dict):
@@ -452,6 +476,9 @@ def event_ccp4_to_mtz(dir_dict: dict):
 
 @task(name="combine_lig_restraints", tags=["combine_lig_restraints"])
 def combine_lig_restraints(dir_dict: dict):
+    if not dir_dict['ensemble_merge_ok']:
+        return dir_dict
+
     lig_restraints_doc = consolidate_lig_restraints(dir_dict["ligand_files"])
     lig_restraints_path = dir_dict["export_dir"] / f"{dir_dict['xtal_id']}_lig.cif"
     lig_restraints_doc.write_file(str(lig_restraints_path))
