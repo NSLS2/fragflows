@@ -31,6 +31,7 @@ from deposition.legacy import (
     build_ground_structure_cif,
     _collect_dimple_metadata,
 )
+from fragflows_db.utils import sha256sum
 
 
 # Load yaml config parameters
@@ -71,6 +72,17 @@ try:
 except FileNotFoundError as e:
     print(f"Warning: Could not load GROUP_DEP_CSV: {e}")
     print("Note: group_dep_df will be None. Use --precheck to generate it first.")
+
+if 'mtz_checksum' in group_dep_df.columns:
+    print(f'found existing mtz_checksum column in {GROUP_DEP_CSV} continuing...')
+else:
+    print(f'no existing mtz_checksum column in {GROUP_DEP_CSV}, calculating mtz checksums')
+    for row in group_dep_df.iterrows():
+        idx, data = row
+        mtz_file = data['mtz_path']
+        mtz_checksum = sha256sum(mtz_file)
+        group_dep_df.at[idx, 'mtz_checksum'] = mtz_checksum
+        print(f"Calculated mtz_checksum for {mtz_file}: {mtz_checksum}")
 
 ligand_df = pd.read_csv(LIGAND_CSV)
 group_dep_dir = GROUP_DEP_DIR
