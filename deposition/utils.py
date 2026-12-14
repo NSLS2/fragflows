@@ -118,3 +118,21 @@ def cif_loop_to_dict_list(b: gemmi.cif.Block, loop_name: str) -> list:
 
     return dict_list
 
+def chain_to_entity_dict(block: gemmi.cif.Block) -> dict:
+    entity_list = cif_loop_to_dict_list(block, '_entity_poly.entity_id')
+
+    if not entity_list:
+        raise ValueError("No entity_poly.entity_id loop found in CIF block")
+
+    # create map of auth_asym_label (chain name) to entity id defined in the template block
+    chain_to_entity_id = {}
+    for e in entity_list:
+        for c in e['_entity_poly.pdbx_strand_id'].split(','):
+            if chain_to_entity_id.get(c) is not None:
+                raise ValueError(f"Chain {c} is already mapped to an entity ID")
+            else:
+                chain_to_entity_id[c] = {}
+                chain_to_entity_id[c]['_entity_poly.entity_id'] = e['_entity_poly.entity_id']
+                chain_to_entity_id[c]['_entity_poly.pdbx_seq_one_letter_code'] = e['_entity_poly.pdbx_seq_one_letter_code']
+
+    return entity_list, chain_to_entity_id

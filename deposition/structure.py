@@ -1,9 +1,9 @@
 import re
-
 import gemmi
-from .utils import letter_generator, cif_loop_to_dict_list
+from .utils import letter_generator, chain_to_entity_dict
 from collections import defaultdict
 import yaml
+
 
 RESNAME_TO_DESCRIPTION = {
         'HOH': {'src_method': 'nat', 'pdbx_description': "water"},
@@ -407,18 +407,7 @@ def resolve_entities(st: gemmi.Structure, template_block: gemmi.cif.Block):
         NotImplementedError: If one_polymer is False.
     """
 
-    entity_list = cif_loop_to_dict_list(template_block, '_entity_poly.entity_id')
-
-    # create map of auth_asym_label (chain name) to entity id defined in the template block
-    chain_to_entity_id = {}
-    for e in entity_list:
-        for c in e['_entity_poly.pdbx_strand_id'].split(','):
-            if chain_to_entity_id.get(c) is not None:
-                raise ValueError(f"Chain {c} is already mapped to an entity ID")
-            else:
-                chain_to_entity_id[c] = {}
-                chain_to_entity_id[c]['_entity_poly.entity_id'] = e['_entity_poly.entity_id']
-                chain_to_entity_id[c]['_entity_poly.pdbx_seq_one_letter_code'] = e['_entity_poly.pdbx_seq_one_letter_code']
+    entity_list, chain_to_entity_id = chain_to_entity_dict(template_block)
 
     # build subchain_id to one letter sequence for checking against manually input template
     subchain_to_sequence = {sc.subchain_id(): sc.make_one_letter_sequence().split('-') for m in st for c in m for sc in c.subchains() if sc.check_polymer_type() == gemmi.PolymerType.PeptideL}
@@ -477,7 +466,7 @@ def resolve_entities(st: gemmi.Structure, template_block: gemmi.cif.Block):
         raise NotImplementedError("Multiple polymer entities not yet supported")
     '''
     
-def remap_entity_ids(block: gemmi.cif.Block):
+def remap_entity_ids(block: gemmi.cif.Block, auth_asym_id_to_eid: dict):
     POLYMER_RESIDUES = {"ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE", "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL"}
 
 
@@ -486,25 +475,23 @@ def remap_entity_ids(block: gemmi.cif.Block):
     atom_site_loop = block.find_loop_item("_atom_site.label_comp_id").loop
     entity_id_idx = atom_site_loop.tags.index("_atom_site.label_entity_id")
     auth_comp_id_idx = atom_site_loop.tags.index("_atom_site.label_comp_id")
-    non_polymer_residues = {resname for resname in [atom_site_loop[i, auth_comp_id_idx] for i in range(atom_site_loop.length())] if resname not in POLYMER_RESIDUES and resname != "HOH"}
+    auth_asym_id_idx = atom_site_loop.tags.index("_atom_site.auth_asym_id")
+    # Non-polymers can appear before the last polymer chain in _atom_site.
+    next_non_polymer_id = max(
+        int(entity['_entity_poly.entity_id']) for entity in auth_asym_id_to_eid.values()
+    ) + 1
     entity_id_remap = {}
     resname_to_entity_id = {}
     for i in range(atom_site_loop.length()):
         res = atom_site_loop[i, auth_comp_id_idx]
         eid = atom_site_loop[i, entity_id_idx]
+        auth_asym_id = atom_site_loop[i, auth_asym_id_idx]
         if res in POLYMER_RESIDUES:
-            entity_id_remap[eid] = "1"
-            atom_site_loop[i, entity_id_idx] = "1"
-        elif res == "HOH":
-            if eid not in entity_id_remap:
-                new_id = str(int(max(entity_id_remap.values(), default="1")) + 1)
-                entity_id_remap[eid] = new_id
-            atom_site_loop[i, entity_id_idx] = entity_id_remap[eid]
-        elif res in non_polymer_residues:
-            if eid not in entity_id_remap:
-                new_id = str(int(max(entity_id_remap.values(), default="1")) + 1)
-                entity_id_remap[eid] = new_id
-            atom_site_loop[i, entity_id_idx] = entity_id_remap[eid]
+            entity_id_remap[eid] = auth_asym_id_to_eid[auth_asym_id]['_entity_poly.entity_id']
+        elif eid not in entity_id_remap:
+            entity_id_remap[eid] = str(next_non_polymer_id)
+            next_non_polymer_id += 1
+        atom_site_loop[i, entity_id_idx] = entity_id_remap[eid]
         resname_to_entity_id[entity_id_remap[eid]] = res
 
     # now move to struct_asym

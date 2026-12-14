@@ -8,7 +8,7 @@ from deposition.beamline_parameters import BEAMLINE_PARAMETERS
 from deposition.load import ispyb_xml_to_cif_block
 from deposition.cif_blocks import convert_cif_pairs_to_loop, dimple_mtz_to_cif_block, drop_pairs_from_block
 import json
-from deposition.utils import PathResolver, letter_generator, convert_iso_date_to_ymd
+from deposition.utils import PathResolver, chain_to_entity_dict, letter_generator, convert_iso_date_to_ymd
 import gemmi
 
 # Path to the gemmi command-line tool used for PDB->CIF conversion. Defaults to
@@ -519,7 +519,8 @@ def build_ground_structure_cif(
     #unmodelled_xtal_ids = sorted(unmodelled_xtal_ids, key=lambda x: int(x.split('-')[-1]))
     first_id = unmodelled_xtal_ids[0]
     representative_sblock = convert_pdb_to_cif_block(dimple_metadata[first_id]["dimple_pdb"])
-    remap_entity_ids(representative_sblock)
+    _, auth_asym_id_to_eid = chain_to_entity_dict(template_block)
+    remap_entity_ids(representative_sblock, auth_asym_id_to_eid)
     representative_mblock = build_ground_structure_cif_metadata_loops(
         group_dep_df, unmodelled_xtal_ids, **exptl_crystal_grow
         )
