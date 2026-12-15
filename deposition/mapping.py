@@ -20,7 +20,7 @@ HIGH_SHELL_TO_MODEL = {
     "rMerge":              "reflns_shell_Rmerge_I_obs",
     "rMeasAllIPlusIMinus": "reflns_shell_pdbx_Rrim_I_all",        # total Rmeas ~ Rrim
     "rPimAllIPlusIMinus":  "reflns_shell_pdbx_Rpim_I_all",
-    "meanIOverSigI":       "reflns_shell_meanI_over_sigmaI_obs",
+    "meanIOverSigI":       "reflns_shell_meanI_over_sigI_obs",
     "multiplicity":        "reflns_shell_pdbx_redundancy",
     "completeness":        "reflns_shell_percent_possible_obs",
     "nTotalObservations":  "reflns_shell_number_measured_all",
