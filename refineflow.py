@@ -32,6 +32,8 @@ BASENAME = config["refineflow"]["basename"]
 BASENAME_HKL = config["refineflow"]["basename_hkl"]
 REFINEMENT_PROGRAM = config["refineflow"]["refinement_program"]
 
+if not os.path.exists('refmac.params'):
+    raise Exception("refmac.params file not found")
 
 def _parse_selected_datasets(arg_str: Optional[str]):
     if not arg_str:
@@ -184,9 +186,9 @@ if __name__ == "__main__":
     jobs_list = build_jobs_list(selected)
     n_cpus = multiprocessing.cpu_count()
     if n_cpus < 30:
-        n_chunks = n_cpus
+        n_chunks = 15
     else:
-        n_chunks = 30
+        n_chunks = 20
 
     job_chunks = [
         jobs_list[i : i + n_chunks] for i in range(0, len(jobs_list), n_chunks)
