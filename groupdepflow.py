@@ -47,7 +47,7 @@ TEMPLATE_CIF = cfg["template_cif"]
 LIGAND_CSV = cfg["ligand_csv"]
 PANDDA_INPUT_DIR = cfg["pandda_input_dir"]
 PANDDA_ALL_DATASETS_CSV = cfg["pandda_all_datasets_csv"]
-GROUP_DEP_CSV = cfg["groupdep_csv"]
+GROUP_DEP_CSV = cfg["groupdep_xray_csv"]
 EXPORT_DATA_DIRECTORY = cfg["export_data_directory"]
 FILTERED_XRAY_CSV = cfg["filtered_xray_csv"]
 PANDDA_ANALYSE_EVENT_CSV = cfg["pandda_analyse_event_csv"]
@@ -242,7 +242,7 @@ def run_prechecks():
     validation_csv_path = f"{target_name_lower}.{date_str}.refinement_validation.csv"
     
     print("Generating refinement table from pandda export...")
-    df_refinement = generate_refinement_table(EXPORT_DATA_DIRECTORY, FILTERED_XRAY_CSV, LIGAND_CSV)
+    df_refinement = generate_refinement_table(EXPORT_DATA_DIRECTORY, GROUP_DEP_CSV, LIGAND_CSV)
     df_refinement.to_csv(refinement_csv_path, index=False)
     print(f"Refinement table saved to {refinement_csv_path}")
 

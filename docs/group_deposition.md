@@ -419,16 +419,16 @@ pixi run -e analysis groupdepflow
 | Parameter | Example Value | Description |
 |---|---|---|
 | `groupdep_directory` | `"../fragflows_groupdep_target_YYYYMMDD"` | the output directory for structure and sf cif files|
-| `filtered_xray_csv` | `"mytarget.YYYYMMDD.filtered.csv"` | diffraction data csv file, requires xray collection metadata columns|
+| `filtered_xray_csv` | `"mytarget.YYYYMMDD.filtered.csv"` | (not needed unless legacy project) diffraction data csv file, requires xray collection metadata columns|
 | `export_data_directory` | `"../fragflows_exportflow_YYYYMMDD"` | the directory which contains all merged, auto-refined ensemble models and event maps|
 | `refinement_csv` | `"mytarget.YYYYMMDD.refinement.csv"` | an automatically generated csv containing paths to the hit structure ensemble refinements, can be blank during pre-check|
-| `pandda_analyse_event_csv` | `""` | pandda inspect will update a csv called pandda_inspect_events.csv which contains position and other info about flagged events|
-| `event_csv` | `""` | an automatically generated csv containing the mapping of xray dataset to unique events, can be blank during precheck|
+| `pandda_analyse_event_csv` | `"../pandda_analyse_ccp4-7.0_YYYYMMDD/analyses/pandda_inspect_events.csv"` | pandda inspect will update a csv called pandda_inspect_events.csv which contains position and other info about flagged events|
+| `event_csv` | `"mytarget.YYYYMMDD.event.csv"` | an automatically generated csv containing the mapping of xray dataset to unique events, can be blank during precheck|
 | `template_cif` | `"data_template_Xray_GroupDep.YYYYMMDD.cif"` | edit the template file file (see instructions above)|
 | `ligand_csv` | `"mytarget.YYYYMMDD.ligands.csv"` | The mxplate generated mapping of fragment/ligand IDs to xray dataset sample names|
 | `pandda_input_dir` | `"../models_YYYYMMDD-X"` | The dimpleflow output which is pandda.analyse input for the final pandda.analyse run, mined for unmodeled ligand structures|
 | `pandda_all_datasets_csv` | `"../pandda_analyse_XXXX_YYYYMMDD-Y/analyses/all_datasets_info_combined.csv"` | the final sample name list used for pandda.analyse is contained here|
-| `groupdep_csv` | `"mytarget.YYYYMMDD.filtered.csv"` | diffraction data csv file output by latest version of the gather-xray-data flow, contains collection metadata keys, older projects may need this file created manually|
+| `groupdep_xray_csv` | `"mytarget.YYYYMMDD.filtered.csv"` | diffraction data csv file output by latest version of the gather-xray-data flow, contains collection metadata keys, older projects may need this file created manually|
 | `target_name` | `"FtsZ"` | the name that will go in the struct title of each entry|
 | `spacegroup` | `"P65"` | the expected space group|
 | `poly_entities[].id` | `1` | entity id defined in template file|
