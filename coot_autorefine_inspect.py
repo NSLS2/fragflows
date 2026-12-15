@@ -15,6 +15,12 @@ from gi.repository import Gtk
 # from an exportflow directory that has been autorefined
 # with refmac5. A navigation browser gtk4 window will
 # pop up when loaded. Tested with Coot 1.1.19.
+#
+# Optional args (passed after the script filename, or after "--"):
+#   ccp4_events        use event maps in .ccp4 format instead of .mtz
+#   <N>                1-based index of the dataset to start on
+#   <dataset_name>     name of the dataset directory to start on
+# e.g. `coot --script coot_autorefine_inspect.py -- ccp4_events my_dataset`
 
 def script_args(script_filename="coot_autorefine_inspect.py"):
     for idx, a in enumerate(sys.argv):
@@ -37,9 +43,14 @@ if len(args) > 2:
     raise Exception('too many input args')
 
 start_n = 0
+start_dataset_name = None
 start_n_args = [a for a in args if a != 'ccp4_events']
-if len(start_n_args) == 1 and start_n_args[0].isdigit():
-    start_n = int(start_n_args[0]) - 1
+if len(start_n_args) == 1:
+    if start_n_args[0].isdigit():
+        start_n = int(start_n_args[0]) - 1
+    else:
+        # Treat a non-numeric arg as the dataset name to start on.
+        start_dataset_name = start_n_args[0]
 
 with open('config.yaml','r') as f:
     data = yaml.safe_load(f)
@@ -60,6 +71,15 @@ for dataset in os.listdir(EXPORT_DIR):
 
 N_DATASETS = len(DATASETS)
 print(DATASETS)
+
+if start_dataset_name is not None:
+    dataset_names = [d[3] for d in DATASETS]
+    if start_dataset_name not in dataset_names:
+        raise Exception(
+            f"dataset '{start_dataset_name}' not found in {EXPORT_DIR} "
+            f"(available: {', '.join(dataset_names)})"
+        )
+    start_n = dataset_names.index(start_dataset_name)
 
 
 # MTZ columns labels assume refmac5
