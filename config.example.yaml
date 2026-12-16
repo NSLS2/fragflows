@@ -42,7 +42,7 @@ groupdepflow:
   ligand_csv: ""
   pandda_input_dir: ""
   pandda_all_datasets_csv: ""
-  groupdep_csv: ""
+  groupdep_xray_csv: ""
   target_name: "FtsZ"
   spacegroup: "P65"
   poly_entities:
