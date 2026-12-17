@@ -249,7 +249,7 @@ The following table describes all configuration parameters for the exportflow:
 | `ground_basename` | Designates "ground" or "unchanged" structures; structure files with this descriptor in the filename will be designated as such (typically shouldn't need editing) |
 | `changed_basename` | Designates the "bound" or "changed" state; structure files with this descriptor in the filename are output by pandda.inspect |
 | `ensemble_basename` | Ensemble models will be output with this descriptor in the filename |
-| `validate_only` | Set to `False` for a dry run; set to `True` to attempt generating ensemble models and accompanying restraint files (only after obtaining a clean validate.json report) |
+| `validate_only` | Set to `True` for a dry run that records merge errors in `validate.json`. Set to `False` to write ensemble models and restraints; a merge exception stops the export. |
 
 `exportflow` is a prefect flow, so run it in the `flows` environment:
 ```

@@ -386,6 +386,8 @@ def merge_ensemble(dir_dict: dict, write_files=True):
         dir_dict['ensemble_merge_ok'] = True
 
     except Exception as e:
+
+
         print(f"ENSEMBLE MERGE TASK FAILED xtal_id {dir_dict['xtal_id']} {e}")
         record_message(
             dir_dict,
@@ -396,6 +398,8 @@ def merge_ensemble(dir_dict: dict, write_files=True):
         )
 
         dir_dict['ensemble_merge_ok'] = False
+        if not VALIDATE_ONLY:
+            raise
 
     return dir_dict
 
@@ -497,6 +501,9 @@ def export_flow(jobs, **kwargs):
         validate_output = validate.map(jobs)
         make_dir_output = make_export_dir.map(validate_output)
         merge_output = merge_ensemble.map(make_dir_output)
+        # Surface the original merge exception before scheduling dependent tasks.
+        for future in merge_output:
+            future.result()
         copy_output = copy_files.map(merge_output)
         combine_lig_restraints_output = combine_lig_restraints.map(copy_output)
         event_ccp4_to_mtz_output = event_ccp4_to_mtz.map(combine_lig_restraints_output)
