@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import re
 import pandas as pd
 from deposition.pipeline_programs import xml_path_to_pipeline_programs, PIPELINE_PARAMETERS
 from fragflows_db.crud import mtz_from_xml
@@ -494,6 +495,20 @@ def convert_pdb_to_cif_block(pdb_path: str) -> gemmi.cif.Block:
     except Exception as e:
         raise ValueError(f"Error parsing PDB file {pdb_path}: {e}")
 
+def _fix_refmac_refine_counts(block):
+      """Fix counts converted by gemmi from a REFMAC PDB header.
+      REFMAC outputs incorrect reflection counts in the PDB header.
+      """
+      table = block.find('_refine.', ['ls_number_reflns_obs',
+                                      'ls_number_reflns_R_work',
+                                      'ls_number_reflns_R_free'])
+      row = table[0]
+      obs, work, free = (int(row[i]) for i in range(3))
+      if work == obs - free:          # REFMAC's "obs" is really the work set
+          row[0] = str(obs + free)
+          row[1] = str(obs)
+
+
 def build_ground_structure_cif(
         group_dep_df: pd.DataFrame,
         unmodelled_xtal_ids: list[str],
@@ -519,6 +534,12 @@ def build_ground_structure_cif(
     #unmodelled_xtal_ids = sorted(unmodelled_xtal_ids, key=lambda x: int(x.split('-')[-1]))
     first_id = unmodelled_xtal_ids[0]
     representative_sblock = convert_pdb_to_cif_block(dimple_metadata[first_id]["dimple_pdb"])
+
+    # fix REFMAC reflection counts in the representative block if v5.8.0238
+    # observed bug in reporting total reflection count partition in REFMAC v5.8.0238 output
+    if representative_sblock.find_pair('_software.name')[-1] == 'REFMAC' and representative_sblock.find_pair('_software.version')[-1] == '5.8.0238':
+        _fix_refmac_refine_counts(representative_sblock)
+
     _, auth_asym_id_to_eid = chain_to_entity_dict(template_block)
     remap_entity_ids(representative_sblock, auth_asym_id_to_eid)
     representative_mblock = build_ground_structure_cif_metadata_loops(

@@ -142,6 +142,25 @@ def ground_mtz_to_cif_check(dimple_metadata: dict, ground_structure_factor_cif: 
             f_cif = block.find_loop('_refln.F_meas_au')
             assert len(f_mtz) == len(f_cif), f"Number of reflections in MTZ ({len(f_mtz)}) does not match number of reflections in CIF ({len(f_cif)}) for crystal {diffrn_id}"
 
+def r_work_free_label_consistency_check(structure_cif: str, structure_factor_cif: str, error_tolerance: int = 5):
+    sblock = gemmi.cif.read_file(structure_cif)[0]
+    sfblock = gemmi.cif.read_file(structure_factor_cif)[0]
+    
+    r_work = sblock.find_pair('_refine.ls_number_reflns_R_work')[1]
+    r_free = sblock.find_pair('_refine.ls_number_reflns_R_free')[1]
+    n_obs = sblock.find_pair('_refine.ls_number_reflns_obs')[1]
+
+    if int(r_work) + int(r_free) != int(n_obs):
+        raise ValueError(f"Inconsistent reflection counts in {structure_cif}: R_work ({r_work}) + R_free ({r_free}) != Observed ({n_obs})")
+
+    status_counts = Counter(sfblock.find_loop('_refln.status'))
+    if abs(int(r_work) - status_counts.get('o')) > error_tolerance:
+        raise ValueError(f"Structure cif R_work ({r_work}) does not match number of observed reflections ({status_counts.get('o')}) in {structure_factor_cif}")
+    if abs(int(r_free) - status_counts.get('f')) > error_tolerance:
+        raise ValueError(f"Structure cif R_free ({r_free}) does not match number of free reflections ({status_counts.get('f')}) in {structure_factor_cif}")
+    if abs(int(n_obs) - status_counts.get('o', 0) - status_counts.get('f', 0)) > error_tolerance:
+        raise ValueError(f"Structure cif observed reflections ({n_obs}) does not match sum of observed and free reflections ({status_counts.get('o', 0) + status_counts.get('f', 0)}) in {structure_factor_cif}")
+
 def diffrn_ids_disjoint_check(group_dep_dir: str):
     diffrn_ids_ground = set()
     for f in os.listdir(group_dep_dir):

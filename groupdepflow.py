@@ -18,6 +18,7 @@ from validation.cif_checks import (
     has_refine_tags,
     map_ligands_to_events,
     mixed_ligand_names,
+    r_work_free_label_consistency_check,
     soaked_compound_check,
     poly_entity_check
 )
@@ -128,6 +129,7 @@ def run_assemble_group_changed_state_cifs(only_validate: bool = False, dataset_l
         diffrn_id_check(cif_path, xtal_id)
         map_ligands_to_events(cif_path, sf_cif_path, ligand_names=LIGAND_NAMES)
         soaked_compound_check(sf_cif_path, ligand_df)
+        r_work_free_label_consistency_check(cif_path, sf_cif_path)
 
 
 def create_ground_state_cifs():
@@ -200,6 +202,7 @@ def create_ground_state_cifs():
     doc.write_file(f"{GROUP_DEP_DIR}/{ground_state_id}_ground.cif")
     assert Path(f"{GROUP_DEP_DIR}/{ground_state_id}_ground.cif").exists()
     poly_entity_check(f"{GROUP_DEP_DIR}/{ground_state_id}_ground.cif")
+    r_work_free_label_consistency_check(f"{GROUP_DEP_DIR}/{ground_state_id}_ground.cif", f"{GROUP_DEP_DIR}/{ground_state_id}_ground-sf.cif")
 
 
 
