@@ -4,6 +4,9 @@ from .utils import letter_generator, chain_to_entity_dict
 from collections import defaultdict
 import yaml
 
+# typical C-N bond length in amides in angstroms
+# https://github.com/MonomerLibrary/monomers/blob/0af022bf6f7c401d59c7bf106e6709fc5f57c3d4/links_and_mods.cif#L526
+AMIDE_BOND_LENGTH = 1.3337  
 
 RESNAME_TO_DESCRIPTION = {
         'HOH': {'src_method': 'nat', 'pdbx_description': "water"},
@@ -252,6 +255,122 @@ def residue_altloc_dist(grp1: list, grp2: list, threshold=0.05) -> bool:
             return False
     else:
         return True
+
+
+AMIDE_BOND_LENGTH = 1.33  # expected C(i)-N(i+1) peptide bond length, Angstrom
+
+
+def _pair_altloc_atoms(atoms1: list, atoms2: list) -> list:
+    """Pair atoms from two residues across altloc labels.
+
+    An atom with a blank altloc is shared by every alternate conformation,
+    so it is paired with every atom of the other residue. Atoms that each
+    carry a named altloc are only paired with a same-labelled atom of the
+    other residue (different altlocs belong to different, non-coexisting
+    conformers and should not be compared).
+
+    Parameters
+    ----------
+    atoms1 : list
+        List of gemmi.Atom objects, all sharing the same atom name.
+    atoms2 : list
+        List of gemmi.Atom objects, all sharing the same atom name.
+
+    Returns
+    -------
+    list
+        List of (atom1, atom2) tuples to compare.
+    """
+
+    return [
+        (a1, a2)
+        for a1 in atoms1
+        for a2 in atoms2
+        if not a1.has_altloc() or not a2.has_altloc() or a1.altloc == a2.altloc
+    ]
+
+
+def check_backbone_amide_bond_lengths(
+    st: gemmi.Structure,
+    expected: float = AMIDE_BOND_LENGTH,
+    tolerance: float = 0.1,
+) -> None:
+    """Check that every backbone amide (peptide) bond is within tolerance
+    of the expected C-N bond length.
+
+    For every peptide chain in every model, measures the distance between
+    the carbonyl carbon (C) of residue i and the amide nitrogen (N) of
+    residue i+1, for each pair of sequence-consecutive residues. All
+    altloc conformers of the backbone are checked (see
+    :func:`_pair_altloc_atoms`), not just the first. Sequence gaps
+    (missing residues) and residues with an incomplete backbone are
+    skipped, since no amide bond exists to measure.
+
+    Parameters
+    ----------
+    st : gemmi.Structure
+        Structure to check.
+    expected : float
+        Expected backbone amide (C-N) bond length, in Angstrom.
+    tolerance : float
+        Allowed absolute deviation from `expected`, in Angstrom.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If any backbone amide bond length falls outside
+        `expected` +/- `tolerance`.
+    """
+
+    bad_bonds = []
+
+    for model in st:
+        for chain in model:
+            polymer = chain.get_polymer()
+            if polymer.check_polymer_type() not in (
+                gemmi.PolymerType.PeptideL,
+                gemmi.PolymerType.PeptideD,
+            ):
+                continue
+            for i in range(len(polymer) - 1):
+                res = polymer[i]
+                next_res = polymer[i + 1]
+                if next_res.seqid.num != res.seqid.num + 1:
+                    continue  # sequence gap, no amide bond expected
+
+                c_atoms = [a for a in res if a.name == "C"]
+                n_atoms = [a for a in next_res if a.name == "N"]
+                if not c_atoms or not n_atoms:
+                    continue  # incomplete backbone, can't measure
+
+                for c_atom, n_atom in _pair_altloc_atoms(c_atoms, n_atoms):
+                    dist = c_atom.pos.dist(n_atom.pos)
+                    if abs(dist - expected) > tolerance:
+                        bad_bonds.append(
+                            (
+                                model.num,
+                                chain.name,
+                                res.seqid.num,
+                                c_atom.altloc if c_atom.has_altloc() else "",
+                                next_res.seqid.num,
+                                n_atom.altloc if n_atom.has_altloc() else "",
+                                dist,
+                            )
+                        )
+
+    if bad_bonds:
+        details = "; ".join(
+            f"model {m} chain {c} residues {r1}{a1}-{r2}{a2}: {d:.3f} A"
+            for m, c, r1, a1, r2, a2, d in bad_bonds
+        )
+        raise ValueError(
+            "Backbone amide bond length(s) outside "
+            f"{expected} +/- {tolerance} A: {details}"
+        )
 
 
 def remove_ground_state(

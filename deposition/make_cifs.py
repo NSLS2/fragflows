@@ -18,7 +18,7 @@ from .utils import letter_generator
 from .load import ispyb_xml_to_cif_block
 from .beamline_parameters import BEAMLINE_PARAMETERS
 from .utils import convert_iso_date_to_ymd
-from .structure import apply_structure_edits, tweak_occupancy, resolve_entities
+from .structure import apply_structure_edits, tweak_occupancy, resolve_entities, check_amide_bond_lengths
 from .pipeline_programs import xml_path_to_pipeline_programs
 
 
@@ -155,6 +155,7 @@ def make_changed_state_cif(
     n_atoms = len([a for m in ensemble_structure for c in m for r in c for a in r])
 
     delta_n_atoms = apply_structure_edits(ensemble_structure, "modify.edits")
+    check_amide_bond_lengths(ensemble_structure)
     tweak_occupancy(ensemble_structure)
     resolve_entities(ensemble_structure, template_block)
     ensemble_structure.clear_sequences()
