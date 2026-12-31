@@ -6,7 +6,7 @@ PIPELINE_PARAMETERS = {
         {
             "name": "autoPROC",
             "classification": "\"data reduction\"",
-            "version": "1.0.5",
+            "version": "20240123",
             "location": "http://www.globalphasing.com/autoproc/",
         },
         {"name": "Aimless", "classification": "\"data scaling\""},
@@ -16,7 +16,27 @@ PIPELINE_PARAMETERS = {
         {
             "name": "autoPROC",
             "classification": "\"data reduction\"",
-            "version": "1.0.5",
+            "version": "20230614",
+            "location": "http://www.globalphasing.com/autoproc/",
+        },
+        {"name": "Aimless", "classification": "\"data scaling\""},
+        {"name": "XDS", "classification": "\"data reduction\""},
+    ],
+    "autoPROC 20260424 (see: http://www.globalphasing.com/autoproc/)": [
+        {
+            "name": "autoPROC",
+            "classification": "\"data reduction\"",
+            "version": "20260424",
+            "location": "http://www.globalphasing.com/autoproc/",
+        },
+        {"name": "Aimless", "classification": "\"data scaling\""},
+        {"name": "XDS", "classification": "\"data reduction\""},
+    ],
+    "autoPROC 1.0.5 (20211020 - see: http://www.globalphasing.com/autoproc/)": [
+        {
+            "name": "autoPROC",
+            "classification": "\"data reduction\"",
+            "version": "20211020",
             "location": "http://www.globalphasing.com/autoproc/",
         },
         {"name": "Aimless", "classification": "\"data scaling\""},
@@ -46,6 +66,8 @@ def xml_path_to_pipeline_programs(xml_path: str, default=True) -> str:
     program = ispyb_dict[
         "AutoProcContainer.AutoProcProgramContainer.AutoProcProgram.processingPrograms"
     ]
+    if program is None:
+        raise ValueError(f"No processing program found in the XML: {xml_path}")
     # program is a string which we need to clean and extract to use as a key
     if default:
         return [*PIPELINE_PARAMETERS.get(program, []), *PIPELINE_PARAMETERS['default']]
