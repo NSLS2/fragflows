@@ -531,7 +531,7 @@ def build_ground_structure_cif(
         allowed_categories=[
             '_audit_conform.',
             '_pdbx_database_status.',
-            '_pdbx_audit_support',
+            '_pdbx_audit_support.',
             '_audit_author.',
             '_pdbx_contact_author.',
             '_pdbx_deposit_group.',
@@ -547,6 +547,8 @@ def build_ground_structure_cif(
             '_entity.',
             '_entity_poly.',
             '_entity_src_gen.',
+            '_pdbx_entity_src_syn.',
+            '_entity_src_nat.',
             '_pdbx_initial_refinement_model.',
 
         ]
